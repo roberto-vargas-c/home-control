@@ -5,10 +5,12 @@ No Alexa and no vendor cloud: the phone talks to each device directly on your ho
 and all settings stay on the phone.
 
 ## What it does
-- **Devices tab:** every light/plug grouped by brand, with live status (on, brightness, or "Not answering"),
-  instant on/off, brightness for dimmable devices, "All on" / "All off", and pull down to refresh.
-- **Automations tab:** time-based rules (time, days of the week, which devices, on/off, brightness).
-  Templates for "Morning lights" and "Lights out", "Run now" to test, and "Duplicate".
+- **Home tab:** a sky card that follows the time of day, with a glowing orb that brightens as more lights
+  come on, plus "Light it up" and "Lights out". Every light and plug is a tile: tap to switch it,
+  slide sideways to dim (the lit part of the tile is the brightness), hold to rename. Pull down to refresh.
+- **Automations tab:** time-based rules (time, days of the week, which devices, on/off, brightness),
+  each shown with its time of day, lit day dots and when it runs next ("in 3 h 10 min").
+  Templates for "Rise and shine", "Golden hour" and "Lights out", "Run now" to test, and "Duplicate".
 - **Setup tab:** connect each brand, and the two Android permissions that make schedules reliable.
 - **Quick Settings tile:** "All lights off" from the notification shade.
 
