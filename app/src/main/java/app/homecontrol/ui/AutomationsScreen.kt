@@ -56,9 +56,18 @@ fun AutomationsScreen(vm: HomeViewModel, modifier: Modifier) {
         ) {
             item { Text("Automations", style = MaterialTheme.typography.headlineMedium) }
             if (vm.automations.isEmpty()) {
-                item { Text("Nothing scheduled yet. Tap \"New\" to add, for example, morning lights.") }
+                item { Text("Nothing scheduled yet. Start from one of these, or tap \"New\".") }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TEMPLATES.forEach { t ->
+                            OutlinedButton({ editing = t(vm.devices.map { it.id }) }) {
+                                Text(t(emptyList()).name)
+                            }
+                        }
+                    }
+                }
             }
-            items(vm.automations, key = { it.id }) { a ->
+            items(vm.automations.sortedBy { it.hour * 60 + it.minute }, key = { it.id }) { a ->
                 AutomationCard(vm, a, onEdit = { editing = a })
             }
         }
@@ -100,12 +109,35 @@ private fun AutomationCard(vm: HomeViewModel, a: Automation, onEdit: () -> Unit)
                 }
                 Switch(a.enabled, { vm.setEnabled(a, it) })
             }
-            if (a.enabled && next != null) Text("Next: $next", style = MaterialTheme.typography.bodySmall)
-            if (a.lastRun.isNotBlank()) Text(a.lastRun, style = MaterialTheme.typography.bodySmall)
-            TextButton({ vm.runNow(a) }, contentPadding = PaddingValues(0.dp)) { Text("Run now") }
+            if (a.enabled && next != null) {
+                Text("Next: $next", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+            if (a.lastRun.isNotBlank()) {
+                Text(
+                    a.lastRun, style = MaterialTheme.typography.bodySmall,
+                    color = if (a.lastRun.contains("problems") || a.lastRun.startsWith("Not run"))
+                        MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (count == 0) {
+                Text(
+                    "Its devices were removed. Tap to pick new ones.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TextButton({ vm.runNow(a) }, enabled = !vm.busy, contentPadding = PaddingValues(0.dp)) { Text("Run now") }
+                TextButton({ vm.duplicateAutomation(a) }, contentPadding = PaddingValues(0.dp)) { Text("Duplicate") }
+            }
         }
     }
 }
+
+/** Starting points for new automations, given the ids of all devices. */
+private val TEMPLATES: List<(List<String>) -> Automation> = listOf(
+    { ids -> Automation(name = "Morning lights", hour = 7, minute = 0, deviceIds = ids, brightness = 80) },
+    { ids -> Automation(name = "Lights out", hour = 23, minute = 30, days = emptySet(), deviceIds = ids, turnOn = false) },
+)
 
 private fun daysText(days: Set<Int>) = when {
     days.isEmpty() || days.size == 7 -> "Every day"
@@ -143,7 +175,10 @@ private fun AutomationEditor(
                     modifier = Modifier.padding(top = 8.dp),
                 ) { Text("Time: %02d:%02d".format(hour, minute)) }
 
-                Text("Days", Modifier.padding(top = 8.dp))
+                Text(
+                    "Days: ${daysText(days)}" + if (days.isEmpty()) " (none picked)" else "",
+                    Modifier.padding(top = 8.dp),
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     DAY_LABELS.forEachIndexed { i, label ->
                         val day = i + 1
@@ -165,7 +200,11 @@ private fun AutomationEditor(
                     Slider(brightness, { brightness = it }, valueRange = 1f..100f)
                 }
 
-                Text("Devices", Modifier.padding(top = 8.dp))
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Devices", Modifier.weight(1f))
+                    TextButton({ deviceIds = vm.devices.map { it.id }.toSet() }) { Text("All") }
+                    TextButton({ deviceIds = emptySet() }) { Text("None") }
+                }
                 vm.devices.forEach { d ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(d.id in deviceIds, { deviceIds = if (it) deviceIds + d.id else deviceIds - d.id })
@@ -173,7 +212,9 @@ private fun AutomationEditor(
                     }
                 }
                 if (vm.devices.isEmpty()) Text("Add devices in Setup first.", style = MaterialTheme.typography.bodySmall)
-                if (!isNew) TextButton(onDelete) { Text("Delete automation") }
+                if (!isNew) {
+                    TextButton(onDelete) { Text("Delete automation", color = MaterialTheme.colorScheme.error) }
+                }
             }
         },
         confirmButton = {

@@ -1,5 +1,12 @@
 package app.homecontrol.devices
 
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import app.homecontrol.data.DeviceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -9,12 +16,50 @@ import org.json.JSONObject
  */
 object HueClient {
 
-    /** Finds bridges on the network via Hue's discovery endpoint. Returns IPs. */
-    fun discover(): List<String> {
-        val r = http("GET", "https://discovery.meethue.com/")
-        if (r.code != 200) throw Exception("Hue discovery failed (HTTP ${r.code}). Enter the bridge IP by hand.")
-        val arr = JSONArray(r.text)
-        return (0 until arr.length()).map { arr.getJSONObject(it).getString("internalipaddress") }
+    /**
+     * Finds bridges: first on the Wi-Fi itself (mDNS, works without internet),
+     * then via Hue's online discovery service. Returns IPs.
+     */
+    suspend fun discover(context: Context): List<String> {
+        val local = runCatching { discoverLocal(context) }.getOrDefault(emptyList())
+        if (local.isNotEmpty()) return local
+        return withContext(Dispatchers.IO) {
+            val r = http("GET", "https://discovery.meethue.com/")
+            if (r.code != 200) throw Exception("Hue discovery failed (HTTP ${r.code}). Enter the bridge IP by hand.")
+            val arr = JSONArray(r.text)
+            (0 until arr.length()).map { arr.getJSONObject(it).getString("internalipaddress") }
+        }
+    }
+
+    /** Looks for "_hue._tcp" on the local network for a few seconds. */
+    @Suppress("DEPRECATION")
+    private suspend fun discoverLocal(context: Context, waitMs: Long = 4000): List<String> {
+        val nsd = context.applicationContext.getSystemService(NsdManager::class.java)
+        val found = java.util.Collections.synchronizedSet(linkedSetOf<String>())
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onServiceFound(info: NsdServiceInfo) {
+                nsd.resolveService(info, object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(i: NsdServiceInfo, code: Int) {}
+                    override fun onServiceResolved(i: NsdServiceInfo) {
+                        i.host?.hostAddress?.takeIf { '.' in it }?.let { found.add(it) }
+                    }
+                })
+            }
+            override fun onServiceLost(info: NsdServiceInfo) {}
+            override fun onDiscoveryStarted(type: String) {}
+            override fun onDiscoveryStopped(type: String) {}
+            override fun onStartDiscoveryFailed(type: String, code: Int) {}
+            override fun onStopDiscoveryFailed(type: String, code: Int) {}
+        }
+        nsd.discoverServices("_hue._tcp", NsdManager.PROTOCOL_DNS_SD, listener)
+        try {
+            // Stop early once a bridge is resolved.
+            val end = System.currentTimeMillis() + waitMs
+            while (System.currentTimeMillis() < end && found.isEmpty()) delay(200)
+        } finally {
+            runCatching { nsd.stopServiceDiscovery(listener) }
+        }
+        return found.toList()
     }
 
     /** Returns the new API username (key) for this app. */
@@ -50,11 +95,13 @@ object HueClient {
         if (r.text.contains("\"error\"")) throw Exception("Hue: ${r.text}")
     }
 
-    /** Returns (on, brightnessPct) or null if unknown. */
-    fun getState(ip: String, user: String, lightId: String): Pair<Boolean, Int>? {
-        val r = http("GET", "http://$ip/api/$user/lights/$lightId")
+    /** Returns the light's state, or null if unknown. Brightness is null for on/off-only lights and plugs. */
+    fun getState(ip: String, user: String, lightId: String): DeviceState? {
+        val r = http("GET", "http://$ip/api/$user/lights/$lightId", timeoutMs = 3000)
         val state = JSONObject(r.text).optJSONObject("state") ?: return null
-        val bri = if (state.has("bri")) state.getInt("bri") * 100 / 254 else 100
-        return state.getBoolean("on") to bri.coerceIn(1, 100)
+        // A light that lost power still shows up, flagged as unreachable.
+        if (state.has("reachable") && !state.getBoolean("reachable")) return null
+        val bri = if (state.has("bri")) (state.getInt("bri") * 100 / 254).coerceIn(1, 100) else null
+        return DeviceState(state.getBoolean("on"), bri)
     }
 }

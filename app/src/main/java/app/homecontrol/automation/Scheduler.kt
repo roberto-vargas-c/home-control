@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import app.homecontrol.data.Automation
 import app.homecontrol.data.Store
@@ -34,6 +35,7 @@ object Scheduler {
         Store(context).automations().forEach { schedule(context, it) }
     }
 
+    /** Cancels any pending alarm for the automation and books its next run if it is enabled. */
     fun schedule(context: Context, a: Automation) {
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = pendingIntent(context, a.id)
@@ -55,6 +57,8 @@ object Scheduler {
     private fun pendingIntent(context: Context, automationId: String): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java)
             .setAction("app.homecontrol.RUN_AUTOMATION")
+            // A unique data URI keeps every automation's alarm separate (hash codes can collide).
+            .setData(Uri.parse("homecontrol://automation/$automationId"))
             .putExtra(AlarmReceiver.EXTRA_ID, automationId)
         return PendingIntent.getBroadcast(
             context, automationId.hashCode(), intent,

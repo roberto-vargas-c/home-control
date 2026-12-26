@@ -75,6 +75,9 @@ data class Automation(
     }
 }
 
+/** What a device reported. brightness is null for devices that can't dim, such as plugs. */
+data class DeviceState(val on: Boolean, val brightness: Int?)
+
 data class Settings(
     val hueBridgeIp: String = "",
     val hueUsername: String = "",
