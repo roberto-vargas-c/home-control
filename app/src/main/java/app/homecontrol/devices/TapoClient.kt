@@ -13,12 +13,18 @@ import javax.crypto.spec.SecretKeySpec
  * Uses your Tapo account email + password (the device checks them locally; nothing goes online).
  * On newer firmware, turn on "Third-Party Compatibility" in the Tapo app (Me > Third-Party Services).
  */
-class TapoClient(private val ip: String, email: String, password: String) {
+class TapoClient private constructor(private val ip: String, email: String, password: String) {
 
     private val authHash = sha256(sha1(email.toByteArray()) + sha1(password.toByteArray()))
     private val terminalUuid = java.util.UUID.randomUUID().toString()
 
-    private class Session(val cookie: String, val key: ByteArray, val iv: ByteArray, val sig: ByteArray, var seq: Int)
+    private class Session(
+        val cookie: String, val key: ByteArray, val iv: ByteArray, val sig: ByteArray, var seq: Int,
+        val expiresAt: Long,
+    )
+
+    /** Reused between calls: a handshake costs two extra round trips, so a tap feels slow without it. */
+    private var session: Session? = null
 
     private fun handshake(): Session {
         val localSeed = ByteArray(16).also { SecureRandom().nextBytes(it) }
@@ -43,7 +49,12 @@ class TapoClient(private val ip: String, email: String, password: String) {
 
         val seeds = localSeed + remoteSeed + authHash
         val ivFull = sha256("iv".toByteArray() + seeds)
+        // The device says how long the session lives (TIMEOUT=seconds); stop using it well before then.
+        val timeoutSec = r1.headers.entries.filter { it.key.equals("Set-Cookie", true) }
+            .flatMap { it.value }.flatMap { it.split(';') }.map { it.trim() }
+            .firstOrNull { it.startsWith("TIMEOUT=") }?.substringAfter('=')?.toLongOrNull() ?: 86_400
         return Session(
+            expiresAt = System.currentTimeMillis() + minOf(timeoutSec * 1000 / 2, SESSION_MAX_MS),
             cookie = cookie,
             key = sha256("lsk".toByteArray() + seeds).copyOf(16),
             iv = ivFull.copyOf(12),
@@ -68,13 +79,21 @@ class TapoClient(private val ip: String, email: String, password: String) {
         return JSONObject(String(plain, Charsets.UTF_8))
     }
 
+    @Synchronized
     private fun call(method: String, params: JSONObject? = null): JSONObject {
         val payload = JSONObject()
             .put("method", method)
             .put("request_time_milis", System.currentTimeMillis())
             .put("terminal_uuid", terminalUuid)
         if (params != null) payload.put("params", params)
-        return request(handshake(), payload)
+        val cached = session?.takeIf { System.currentTimeMillis() < it.expiresAt }
+        if (cached != null) {
+            // The device may have restarted and forgotten the session: then log in again once.
+            val res = runCatching { request(cached, payload) }.getOrNull()
+            if (res != null && res.optInt("error_code") !in SESSION_ERRORS) return res
+        }
+        session = null
+        return request(handshake().also { session = it }, payload)
     }
 
     /** Turns on/off. Brightness is applied for bulbs and silently skipped for plugs. */
@@ -106,9 +125,20 @@ class TapoClient(private val ip: String, email: String, password: String) {
         )
     }
 
-    private companion object {
-        val octet = mapOf("Content-Type" to "application/octet-stream")
-        fun sha256(b: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(b)
-        fun sha1(b: ByteArray): ByteArray = MessageDigest.getInstance("SHA-1").digest(b)
+    companion object {
+        private const val SESSION_MAX_MS = 10 * 60 * 1000L
+        /** Error codes a device answers with when it no longer knows the session. */
+        private val SESSION_ERRORS = setOf(9999, -1012)
+        private val clients = HashMap<String, TapoClient>()
+
+        /** One client per device and login, so its session is shared by the screen and automations. */
+        fun of(ip: String, email: String, password: String): TapoClient = synchronized(clients) {
+            val key = "$ip\n$email\n${sha256(password.toByteArray()).contentHashCode()}"
+            clients.getOrPut(key) { TapoClient(ip, email, password) }
+        }
+
+        private val octet = mapOf("Content-Type" to "application/octet-stream")
+        private fun sha256(b: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(b)
+        private fun sha1(b: ByteArray): ByteArray = MessageDigest.getInstance("SHA-1").digest(b)
     }
 }

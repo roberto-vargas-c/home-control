@@ -5,10 +5,12 @@ No Alexa and no vendor cloud: the phone talks to each device directly on your ho
 and all settings stay on the phone.
 
 ## What it does
-- **Devices tab:** every light/plug grouped by brand, with on/off, brightness, and "All off".
+- **Devices tab:** every light/plug grouped by brand, with live status (on, brightness, or "Not answering"),
+  instant on/off, brightness for dimmable devices, "All on" / "All off", and pull down to refresh.
 - **Automations tab:** time-based rules (time, days of the week, which devices, on/off, brightness).
-  A "Morning lights" template is pre-filled (07:00 weekdays, 80%). "Run now" tests a rule instantly.
+  Templates for "Morning lights" and "Lights out", "Run now" to test, and "Duplicate".
 - **Setup tab:** connect each brand, and the two Android permissions that make schedules reliable.
+- **Quick Settings tile:** "All lights off" from the notification shade.
 
 ## Build and install
 Pick one:
@@ -20,12 +22,12 @@ Pick one:
 To install a downloaded APK, open it on the phone and allow "Install unknown apps" when asked.
 
 ## Connect your devices
-- **Hue:** Setup > Find bridge > press the round button on the bridge > Pair. Lights import automatically.
+- **Hue:** Setup > Find bridge (searches your Wi-Fi first, then Hue's online lookup) > press the round button on the bridge > Pair. Lights import automatically.
 - **Tapo:** in the Tapo app turn on *Me > Third-Party Services > Third-Party Compatibility*.
   In Home Control enter your Tapo email/password, Save, then add each device by its IP
   (Tapo app > device > settings > Device info). Tip: give devices a fixed IP in your router.
 - **Govee:** in Govee Home open each device > settings > turn on *LAN Control*, then Scan.
-  Only Govee models with LAN Control are supported.
+  Only Govee models with LAN Control are supported. Scan again after a router change: devices keep their names.
 
 ## Making schedules reliable
 Phone-only means automations run on the phone, so:
@@ -37,4 +39,6 @@ Phone-only means automations run on the phone, so:
 - `devices/` – HueClient (local API v1), TapoClient (KLAP v2), GoveeClient (LAN UDP), DeviceController.
 - `automation/` – Scheduler (exact alarms), AlarmReceiver (runs a rule, books the next), Runner.
 - `data/` – models and on-phone storage.
-- `ui/` – Jetpack Compose screens.
+- `ui/` – Jetpack Compose screens and theme.
+- `tile/` – the Quick Settings tile.
+- `app/src/test` – unit tests for the schedule maths (`./gradlew :app:testDebugUnitTest`).

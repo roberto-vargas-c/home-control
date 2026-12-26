@@ -100,7 +100,10 @@ fun SetupScreen(vm: HomeViewModel, modifier: Modifier) {
             OutlinedTextField(password, { password = it }, label = { Text("Tapo password") }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-            Button({ vm.saveSettings(vm.settings.copy(tapoEmail = email.trim(), tapoPassword = password)) }) { Text("Save login") }
+            Button(
+                { vm.saveSettings(vm.settings.copy(tapoEmail = email.trim(), tapoPassword = password)); vm.message = "Tapo login saved" },
+                enabled = email.isNotBlank() && password.isNotBlank(),
+            ) { Text("Save login") }
             Text("Add a device: find its IP in the Tapo app > device > settings > Device info.", style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(ip, { ip = it }, label = { Text("Device IP") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
@@ -114,7 +117,20 @@ fun SetupScreen(vm: HomeViewModel, modifier: Modifier) {
                 "In the Govee Home app, open each device > settings and switch on \"LAN Control\". Then scan.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Button({ vm.scanGovee() }) { Text("Scan for Govee devices") }
+            Button({ vm.scanGovee() }, enabled = !vm.busy) { Text("Scan for Govee devices") }
+            Text(
+                "Scan again if a device got a new IP: it keeps its name and automations.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        // ---- Shortcuts ----
+        Section("Quick Settings tile") {
+            Text(
+                "Swipe down twice from the top of the screen, tap the pencil, and drag \"All lights off\" " +
+                    "into your tiles to switch everything off without opening the app.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

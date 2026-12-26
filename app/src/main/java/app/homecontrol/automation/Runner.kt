@@ -14,14 +14,22 @@ object Runner {
         val store = Store(context)
         val devices = store.devices().filter { it.id in a.deviceIds }
         val controller = DeviceController(context)
-        var errors = controller.setMany(devices, a.turnOn, a.brightness)
-        if (errors.isNotEmpty()) {
-            delay(4000)
-            val failedNames = errors.map { it.substringBefore(':') }.toSet()
-            errors = controller.setMany(devices.filter { it.name in failedNames }, a.turnOn, a.brightness)
+        if (devices.isEmpty()) {
+            val result = "Not run: its devices were removed. Edit it to pick devices."
+            store.updateAutomation(a.id) { it.copy(lastRun = result) }
+            return result
+        }
+        val brightness = if (a.turnOn) a.brightness else null
+        var failed = controller.setMany(devices, a.turnOn, brightness)
+        // Wi-Fi can take a few seconds to come back after the phone wakes, so retry the failures twice.
+        for (wait in listOf(3000L, 5000L)) {
+            if (failed.isEmpty()) break
+            delay(wait)
+            failed = controller.setMany(failed.keys.toList(), a.turnOn, brightness)
         }
         val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEE HH:mm"))
-        val result = if (errors.isEmpty()) "Ran $time ✓" else "Ran $time, problems: ${errors.joinToString("; ")}"
+        val result = if (failed.isEmpty()) "Ran $time ✓"
+        else "Ran $time, problems: ${failed.entries.joinToString("; ") { "${it.key.name}: ${it.value}" }}"
         store.updateAutomation(a.id) { it.copy(lastRun = result) }
         return result
     }

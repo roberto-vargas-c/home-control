@@ -12,6 +12,7 @@ import app.homecontrol.automation.Scheduler
 import app.homecontrol.data.Automation
 import app.homecontrol.data.Brand
 import app.homecontrol.data.Device
+import app.homecontrol.data.DeviceState
 import app.homecontrol.data.Settings
 import app.homecontrol.data.Store
 import app.homecontrol.devices.DeviceController
@@ -19,6 +20,8 @@ import app.homecontrol.devices.GoveeClient
 import app.homecontrol.devices.HueClient
 import app.homecontrol.devices.TapoClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -32,9 +35,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     var settings by mutableStateOf(store.settings()); private set
     var message by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false); private set
+    var refreshing by mutableStateOf(false); private set
 
-    /** Last known (on, brightness) per device id. */
-    val states = mutableStateMapOf<String, Pair<Boolean, Int>>()
+    /** Last known state per device id. A missing entry means the device didn't answer. */
+    val states = mutableStateMapOf<String, DeviceState>()
+
+    /** Device ids with a command on its way, so the card can show it is working. */
+    val pending = mutableStateMapOf<String, Boolean>()
+
+    /** Device ids that were asked for their state at least once (to tell "checking" from "offline"). */
+    val checked = mutableStateMapOf<String, Boolean>()
 
     init { refreshStates() }
 
@@ -45,33 +55,67 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Devices -------------------------------------------------------
 
-    fun refreshStates() = viewModelScope.launch {
-        devices.forEach { d -> launch { controller.state(d)?.let { states[d.id] = it } } }
+    private var refreshJob: Job? = null
+
+    fun refreshStates() {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
+            refreshing = true
+            try {
+                devices.map { d ->
+                    launch {
+                        val s = controller.state(d)
+                        if (s != null) states[d.id] = s else states.remove(d.id)
+                        checked[d.id] = true
+                    }
+                }.joinAll()
+            } finally { refreshing = false }
+        }
     }
 
-    fun toggle(d: Device, on: Boolean) = task {
-        val bri = states[d.id]?.second ?: 100
-        controller.set(d, on, if (on) bri else null)
-        states[d.id] = on to bri
+    /** Shows the change right away and puts the old state back if the device refuses it. */
+    private fun command(d: Device, on: Boolean, brightness: Int?) = viewModelScope.launch {
+        val before = states[d.id]
+        states[d.id] = DeviceState(on, brightness ?: before?.brightness)
+        pending[d.id] = true
+        try {
+            controller.set(d, on, brightness)
+        } catch (e: Exception) {
+            if (before != null) states[d.id] = before else states.remove(d.id)
+            message = "${d.name}: ${e.message ?: "no answer"}"
+        } finally {
+            pending.remove(d.id)
+        }
     }
 
-    fun setBrightness(d: Device, pct: Int) = task {
-        controller.set(d, true, pct)
-        states[d.id] = true to pct
-    }
+    fun toggle(d: Device, on: Boolean) = command(d, on, if (on) states[d.id]?.brightness else null)
 
-    fun allOff() = task {
-        val errors = controller.setMany(devices, false, null)
-        devices.forEach { d -> states[d.id] = false to (states[d.id]?.second ?: 100) }
-        if (errors.isNotEmpty()) message = errors.joinToString("\n")
+    fun setBrightness(d: Device, pct: Int) = command(d, true, pct)
+
+    fun allOff() = setAll(false)
+    fun allOn() = setAll(true)
+
+    private fun setAll(on: Boolean) = task {
+        val list = devices
+        list.forEach { pending[it.id] = true }
+        try {
+            val failed = controller.setMany(list, on, null)
+            list.filter { it !in failed }.forEach { d -> states[d.id] = DeviceState(on, states[d.id]?.brightness) }
+            message = if (failed.isEmpty()) null
+            else "Didn't answer: " + failed.keys.joinToString { it.name }
+        } finally {
+            list.forEach { pending.remove(it.id) }
+        }
     }
 
     fun removeDevice(d: Device) {
-        devices = devices - d
-        store.saveDevices(devices)
+        store.deleteDevice(d.id)
+        states.remove(d.id)
+        reload()
     }
 
     fun renameDevice(d: Device, name: String) {
+        if (name.isBlank()) return
         devices = devices.map { if (it.id == d.id) it.copy(name = name) else it }
         store.saveDevices(devices)
     }
@@ -91,7 +135,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun saveSettings(s: Settings) { settings = s; store.saveSettings(s) }
 
     fun findHueBridge() = task {
-        val ips = withContext(Dispatchers.IO) { HueClient.discover() }
+        val ips = HueClient.discover(ctx)
         if (ips.isEmpty()) throw Exception("No Hue Bridge found. Enter its IP (Hue app > Settings > My Hue system).")
         saveSettings(settings.copy(hueBridgeIp = ips.first()))
         message = "Found Hue Bridge at ${ips.first()}"
@@ -102,43 +146,62 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (ip.isEmpty()) throw Exception("Enter or find the bridge IP first.")
         val user = withContext(Dispatchers.IO) { HueClient.pair(ip) }
         saveSettings(settings.copy(hueBridgeIp = ip, hueUsername = user))
-        importHueLights()
+        importHue()
     }
 
-    fun importHueLights() = task {
+    fun importHueLights() = task { importHue() }
+
+    private suspend fun importHue() {
         val s = settings
         if (s.hueUsername.isEmpty()) throw Exception("Pair with the Hue Bridge first.")
         val lights = withContext(Dispatchers.IO) { HueClient.lights(s.hueBridgeIp, s.hueUsername) }
+        // If the bridge got a new IP, move the known lights over instead of adding them twice.
+        val moved = devices.map { d ->
+            if (d.brand == Brand.HUE && d.address != s.hueBridgeIp) d.copy(address = s.hueBridgeIp) else d
+        }
+        if (moved != devices) { devices = moved; store.saveDevices(moved) }
         addDevices(lights.map { (id, name, model) -> Device(name = name, brand = Brand.HUE, address = s.hueBridgeIp, ref = id, model = model) })
     }
 
     fun addTapo(ip: String, name: String) = task {
         val s = settings
+        val addr = ip.trim()
         if (s.tapoEmail.isBlank() || s.tapoPassword.isBlank()) throw Exception("Save your Tapo email and password first.")
-        val info = withContext(Dispatchers.IO) { TapoClient(ip.trim(), s.tapoEmail, s.tapoPassword).info() }
-        addDevices(listOf(Device(name = name.ifBlank { info.nickname }, brand = Brand.TAPO, address = ip.trim(), model = info.model)))
+        if (!IP_PATTERN.matches(addr)) throw Exception("\"$addr\" doesn't look like an IP address, such as 192.168.1.42.")
+        val info = withContext(Dispatchers.IO) { TapoClient.of(addr, s.tapoEmail, s.tapoPassword).info() }
+        addDevices(listOf(Device(name = name.trim().ifBlank { info.nickname }, brand = Brand.TAPO, address = addr, model = info.model)))
     }
 
     fun scanGovee() = task {
         val found = withContext(Dispatchers.IO) { GoveeClient.scan(ctx) }
         if (found.isEmpty()) throw Exception("No Govee devices answered. Turn on LAN Control for each device in the Govee Home app.")
+        // A Govee device that got a new IP keeps its name and automations.
+        val byRef = found.associateBy { it.deviceId }
+        val moved = devices.map { d ->
+            val f = byRef[d.ref]
+            if (d.brand == Brand.GOVEE && f != null && f.ip != d.address) d.copy(address = f.ip) else d
+        }
+        if (moved != devices) { devices = moved; store.saveDevices(moved) }
         addDevices(found.map { Device(name = "Govee ${it.sku}", brand = Brand.GOVEE, address = it.ip, ref = it.deviceId, model = it.sku) })
     }
 
     // ---- Automations ---------------------------------------------------
 
     fun saveAutomation(a: Automation) {
-        automations = if (automations.any { it.id == a.id }) automations.map { if (it.id == a.id) a else it } else automations + a
-        store.saveAutomations(automations)
-        Scheduler.schedule(ctx, a)
+        store.upsertAutomation(a)
+        automations = store.automations()
+        automations.firstOrNull { it.id == a.id }?.let { Scheduler.schedule(ctx, it) }
     }
 
     fun setEnabled(a: Automation, enabled: Boolean) = saveAutomation(a.copy(enabled = enabled))
 
+    fun duplicateAutomation(a: Automation) =
+        saveAutomation(a.copy(id = java.util.UUID.randomUUID().toString(), name = "${a.name} (copy)", enabled = false, lastRun = ""))
+
     fun deleteAutomation(a: Automation) {
         Scheduler.cancel(ctx, a.id)
-        automations = automations - a
-        store.saveAutomations(automations)
+        store.deleteAutomation(a.id)
+        automations = store.automations()
     }
 
     fun runNow(a: Automation) = task {
@@ -150,5 +213,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun reload() {
         automations = store.automations()
         devices = store.devices()
+    }
+
+    private companion object {
+        val IP_PATTERN = Regex("""^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$""")
     }
 }

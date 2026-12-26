@@ -21,13 +21,21 @@ object GoveeClient {
 
     data class Found(val ip: String, val deviceId: String, val sku: String)
 
-    fun scan(context: Context, waitMs: Int = 3000): List<Found> {
+    /** Devices always answer on port 4002, so only one scan or status check can listen at a time. */
+    private val listenLock = Any()
+
+    private fun listenSocket() = DatagramSocket(null).apply {
+        reuseAddress = true
+        bind(InetSocketAddress(LISTEN_PORT))
+        soTimeout = 300
+    }
+
+    fun scan(context: Context, waitMs: Int = 3000): List<Found> = synchronized(listenLock) {
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         val lock = wifi.createMulticastLock("govee-scan").apply { setReferenceCounted(false); acquire() }
-        val socket = DatagramSocket(null).apply {
-            reuseAddress = true
-            bind(InetSocketAddress(LISTEN_PORT))
-            soTimeout = 500
+        val socket = try { listenSocket() } catch (e: Exception) {
+            lock.release()
+            throw Exception("Govee scan: could not listen on port $LISTEN_PORT (${e.message})")
         }
         try {
             val msg = """{"msg":{"cmd":"scan","data":{"account_topic":"reserve"}}}""".toByteArray()
@@ -44,10 +52,35 @@ object GoveeClient {
                 val ip = data.optString("ip").takeIf { it.isNotEmpty() } ?: p.address.hostAddress ?: continue
                 found[ip] = Found(ip, data.optString("device"), data.optString("sku"))
             }
-            return found.values.toList()
+            found.values.toList()
         } finally {
             socket.close()
             lock.release()
+        }
+    }
+
+    /**
+     * Asks a device for its state ("devStatus"). Returns null when it doesn't answer in time,
+     * which usually means it is offline or LAN Control is off.
+     */
+    fun status(ip: String, waitMs: Int = 1500): app.homecontrol.data.DeviceState? = synchronized(listenLock) {
+        listenSocket().use { socket ->
+            send(ip, """{"msg":{"cmd":"devStatus","data":{}}}""")
+            val buf = ByteArray(2048)
+            val deadline = System.currentTimeMillis() + waitMs
+            while (System.currentTimeMillis() < deadline) {
+                val p = DatagramPacket(buf, buf.size)
+                try { socket.receive(p) } catch (_: SocketTimeoutException) { continue }
+                if (p.address.hostAddress != ip) continue
+                val msg = runCatching { JSONObject(String(p.data, 0, p.length)).getJSONObject("msg") }.getOrNull() ?: continue
+                if (msg.optString("cmd") != "devStatus") continue
+                val data = msg.optJSONObject("data") ?: continue
+                return@synchronized app.homecontrol.data.DeviceState(
+                    on = data.optInt("onOff") == 1,
+                    brightness = if (data.has("brightness")) data.optInt("brightness").coerceIn(1, 100) else null,
+                )
+            }
+            null
         }
     }
 
