@@ -1,8 +1,14 @@
 name: Render previews
-# Run by hand (Actions > Render previews > Run workflow). Renders the screens with made-up
-# devices and commits the pictures to docs/previews on the branch it ran on.
+# Renders the screens with made-up devices and commits the pictures to docs/previews on the
+# branch it ran on. Runs when the screens change on a work branch, or by hand from the Actions tab.
 on:
   workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "app/src/main/java/app/homecontrol/ui/**"
+      - "app/src/test/java/app/homecontrol/ui/PreviewScreenshots.kt"
+      - ".github/workflows/previews.yml"
 permissions:
   contents: write
 jobs:
