@@ -90,11 +90,9 @@ fun SetupScreen(vm: HomeViewModel, modifier: Modifier) {
                 OutlinedButton({ vm.findHueBridge() }) { Text("Find bridge") }
                 Button({ vm.pairHue() }) { Text("Pair") }
             }
-            Text(
-                if (s.hueUsername.isEmpty()) "Press the round button on the bridge, then tap Pair within 30 seconds."
-                else "Paired ✓",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            if (s.hueUsername.isEmpty()) {
+                Text("Press the round button on the bridge, then tap Pair within 30 seconds.", style = MaterialTheme.typography.bodySmall)
+            }
             if (s.hueUsername.isNotEmpty()) OutlinedButton({ vm.importHueLights() }) { Text("Re-import lights") }
         }
 

@@ -80,13 +80,14 @@ private val Daylight = lightColorScheme(
 )
 
 /** Colours for a tile that is switched on. They are the same in both themes: light is light. */
+/** base: the unlit part of a dimmed tile. fill to halo: the lit part. content: text and icons on it. */
 data class GlowColors(val base: Color, val fill: Color, val halo: Color, val content: Color)
 
 object Glow {
     /** Lamps and light strips: warm amber. */
     val Lamp = GlowColors(
-        base = Color(0xFFF59E0B),
-        fill = Color(0xFFFFD27A),
+        base = Color(0xFFB8690A),
+        fill = Color(0xFFFFC960),
         halo = Color(0xFFFFF4CC),
         content = Color(0xFF3A1F00),
     )

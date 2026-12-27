@@ -307,8 +307,9 @@ private fun HomeHero(vm: HomeViewModel, celebrate: Int, onAllOn: () -> Unit, onA
 }
 
 private val STARS = listOf(
-    0.08f to 0.18f, 0.22f to 0.10f, 0.35f to 0.30f, 0.50f to 0.12f, 0.62f to 0.42f,
-    0.90f to 0.12f, 0.15f to 0.45f, 0.45f to 0.50f, 0.95f to 0.55f, 0.72f to 0.08f,
+    // Kept to the right and above the buttons, clear of the greeting.
+    0.56f to 0.10f, 0.66f to 0.46f, 0.72f to 0.07f, 0.90f to 0.10f, 0.96f to 0.40f,
+    0.80f to 0.56f, 0.58f to 0.32f, 0.86f to 0.30f,
 )
 
 private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t.coerceIn(0f, 1f))
@@ -450,7 +451,7 @@ private fun DeviceTile(vm: HomeViewModel, d: Device, onEdit: () -> Unit) {
             Box(
                 Modifier.fillMaxHeight().fillMaxWidth(fillFraction.coerceIn(0.01f, 1f))
                     .graphicsLayer { alpha = lit }
-                    .background(Brush.horizontalGradient(listOf(glow.fill, glow.halo))),
+                    .background(Brush.horizontalGradient(listOf(glow.halo, glow.fill))),
             )
         }
         Canvas(Modifier.matchParentSize()) {
