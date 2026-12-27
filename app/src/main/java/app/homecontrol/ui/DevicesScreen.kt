@@ -81,7 +81,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.homecontrol.data.Brand
 import app.homecontrol.data.Device
-import java.time.LocalTime
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -198,7 +197,8 @@ fun DevicesScreen(vm: HomeViewModel, modifier: Modifier, onOpenSetup: () -> Unit
 /** The sky card at the top: greeting, how lit the home is, and the two big switches. */
 @Composable
 private fun HomeHero(vm: HomeViewModel, celebrate: Int, onAllOn: () -> Unit, onAllOff: () -> Unit) {
-    val sky = remember { skyAt(LocalTime.now().hour) }
+    val hour = currentHour()
+    val sky = remember(hour) { skyAt(hour) }
     val total = vm.devices.size
     val lit = vm.devices.count { vm.states[it.id]?.on == true }
     val fraction by animateFloatAsState(

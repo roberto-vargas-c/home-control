@@ -2,6 +2,7 @@ package app.homecontrol.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import app.homecontrol.data.Brand
 import app.homecontrol.data.Device
+import java.time.LocalTime
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -118,3 +120,9 @@ fun skyAt(hour: Int): Sky = when (hour) {
     in 17..20 -> Sky(Color(0xFF6A3093), Color(0xFFFF8A65), Color.White, false, "Good evening")
     else -> Sky(Color(0xFF0F0C29), Color(0xFF302B63), Color.White, true, "Good night")
 }
+
+/** Lets screenshots pick the hour of the sky. Null, as in the app, means the real time. */
+val LocalHourOverride = staticCompositionLocalOf<Int?> { null }
+
+@Composable
+fun currentHour(): Int = LocalHourOverride.current ?: LocalTime.now().hour
