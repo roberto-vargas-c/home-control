@@ -4,12 +4,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -102,11 +97,7 @@ class PreviewScreenshots {
         show(19)
         compose.onNodeWithText("Automations").performClick()
         compose.waitForIdle()
-        val fab = compose.onAllNodes(hasText("New") and hasClickAction())
-        if (fab.fetchSemanticsNodes().isEmpty()) {
-            println(compose.onAllNodes(isRoot()).onFirst().printToString(maxDepth = 30))
-        }
-        fab.onFirst().performClick()
+        compose.onNodeWithText("Golden hour").performClick()
         shot("06-automation-editor")
     }
 
