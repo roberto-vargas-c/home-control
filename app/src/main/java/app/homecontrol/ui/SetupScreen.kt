@@ -47,7 +47,7 @@ fun SetupScreen(vm: HomeViewModel, modifier: Modifier) {
     val s = vm.settings
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 20.dp, 16.dp, 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val count = { b: Brand -> vm.devices.count { it.brand == b } }
         fun linked(n: Int) = if (n == 1) "1 device" else "$n devices"
@@ -167,15 +167,15 @@ private fun Section(
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center,
-            ) { GlyphIcon(glyph, accent, Modifier.size(24.dp)) }
-            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            ) { GlyphIcon(glyph, accent, Modifier.size(IconSize.Medium)) }
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 16.dp))
             if (status != null) {
                 Text(
                     if (ok) "✓ $status" else status,

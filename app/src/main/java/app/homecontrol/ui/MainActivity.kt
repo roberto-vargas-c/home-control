@@ -13,11 +13,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -72,9 +69,9 @@ fun App(vm: HomeViewModel) {
                     indicatorColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,
                 )
-                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.Home, null) }, label = { Text("Home") }, colors = colors)
-                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.DateRange, null) }, label = { Text("Automations") }, colors = colors)
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Settings, null) }, label = { Text("Setup") }, colors = colors)
+                NavigationBarItem(tab == 0, { tab = 0 }, { GlyphIcon(Glyph.HOUSE, LocalContentColor.current, Modifier.size(IconSize.Medium)) }, label = { Text("Home") }, colors = colors)
+                NavigationBarItem(tab == 1, { tab = 1 }, { GlyphIcon(Glyph.CLOCK, LocalContentColor.current, Modifier.size(IconSize.Medium)) }, label = { Text("Automations") }, colors = colors)
+                NavigationBarItem(tab == 2, { tab = 2 }, { GlyphIcon(Glyph.SLIDERS, LocalContentColor.current, Modifier.size(IconSize.Medium)) }, label = { Text("Setup") }, colors = colors)
             }
         },
     ) { padding ->

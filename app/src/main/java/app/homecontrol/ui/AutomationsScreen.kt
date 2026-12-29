@@ -151,7 +151,7 @@ private fun SkyBadge(hour: Int, modifier: Modifier = Modifier, dimmed: Boolean =
         GlyphIcon(
             if (sky.night || hour >= 19) Glyph.MOON else Glyph.SUN,
             if (sky.night || hour >= 19) Color(0xFFFFF4CC) else Color(0xFFFFF8E1),
-            Modifier.size(26.dp),
+            Modifier.size(IconSize.Medium),
         )
     }
 }
@@ -161,11 +161,11 @@ private fun TemplateCard(example: Automation, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onClick).padding(14.dp),
+            .clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SkyBadge(example.hour, Modifier.size(52.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(example.name, style = MaterialTheme.typography.titleMedium)
             Text(
                 "%02d:%02d · %s · %s".format(example.hour, example.minute, daysText(example.days), actionText(example)),
@@ -191,7 +191,7 @@ private fun AutomationCard(vm: HomeViewModel, a: Automation, onEdit: () -> Unit)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SkyBadge(a.hour, Modifier.size(56.dp), dimmed = !a.enabled)
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Text(
                     "%02d:%02d".format(a.hour, a.minute),
                     style = MaterialTheme.typography.headlineMedium,
@@ -240,7 +240,7 @@ private fun AutomationCard(vm: HomeViewModel, a: Automation, onEdit: () -> Unit)
         }
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton({ vm.runNow(a) }, enabled = !vm.busy, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                Icon(Icons.Filled.PlayArrow, null, Modifier.size(IconSize.Small))
                 Text(" Run now")
             }
             TextButton({ vm.duplicateAutomation(a) }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Duplicate") }
@@ -337,7 +337,7 @@ private fun AutomationEditor(
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(if (isNew) "New automation" else "Edit automation", style = MaterialTheme.typography.headlineSmall)
 
@@ -374,7 +374,7 @@ private fun AutomationEditor(
                         label = "day",
                     )
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(bg).clickable {
+                        Modifier.size(48.dp).clip(CircleShape).background(bg).clickable {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             // Empty means every day, so the first tap from "every day" picks out one day less.
                             val current = if (days.isEmpty()) (1..7).toSet() else days
@@ -494,7 +494,7 @@ private fun ActionChoice(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        GlyphIcon(glyph, content, Modifier.size(22.dp))
+        GlyphIcon(glyph, content, Modifier.size(IconSize.Medium))
         Spacer(Modifier.width(10.dp))
         Text(label, style = MaterialTheme.typography.titleMedium, color = content)
     }

@@ -42,6 +42,15 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -143,7 +152,7 @@ fun DevicesScreen(vm: HomeViewModel, modifier: Modifier, onOpenSetup: () -> Unit
             if (vm.devices.isNotEmpty()) {
                 item(key = "hint", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        "Tap a tile to switch it · slide sideways to dim · hold to rename",
+                        "Tap a tile to switch it · slide sideways to dim · hold for brightness, name and more",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
@@ -154,23 +163,10 @@ fun DevicesScreen(vm: HomeViewModel, modifier: Modifier, onOpenSetup: () -> Unit
     }
 
     editing?.let { d ->
-        var name by remember(d.id) { mutableStateOf(d.name) }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            icon = { GlyphIcon(d.glyph(), MaterialTheme.colorScheme.primary, Modifier.size(32.dp)) },
-            title = { Text("Rename device") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") })
-                    TextButton({ confirmRemove = d; editing = null }) {
-                        Text("Remove device…", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton({ vm.renameDevice(d, name.trim()); editing = null }, enabled = name.isNotBlank()) { Text("Save") }
-            },
-            dismissButton = { TextButton({ editing = null }) { Text("Cancel") } },
+        DeviceSheet(
+            vm, d,
+            onDismiss = { editing = null },
+            onRemove = { confirmRemove = d; editing = null },
         )
     }
     confirmRemove?.let { d ->
@@ -204,15 +200,21 @@ private fun HomeHero(vm: HomeViewModel, celebrate: Int, onAllOn: () -> Unit, onA
     val fraction by animateFloatAsState(
         if (total == 0) 0f else lit / total.toFloat(), tween(700, easing = FastOutSlowInEasing), label = "litFraction",
     )
-    val breathe by rememberInfiniteTransition(label = "breathe").animateFloat(
+    // The breathing orb and twinkling stars are decoration: they stay still when the phone asks for less motion.
+    val still = reduceMotion()
+    val loops = rememberInfiniteTransition(label = "hero")
+    val breatheAnim by loops.animateFloat(
         0.94f, 1.06f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe",
     )
-    val twinkle by rememberInfiniteTransition(label = "twinkle").animateFloat(
+    val twinkleAnim by loops.animateFloat(
         0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "twinkle",
     )
+    val breathe = if (still) 1f else breatheAnim
+    val twinkle = if (still) 0.3f else twinkleAnim
+    val silent = vm.devices.count { vm.states[it.id] == null && vm.checked[it.id] == true }
     val burst = remember { Animatable(1f) }
     LaunchedEffect(celebrate) {
-        if (celebrate > 0) {
+        if (celebrate > 0 && !still) {
             burst.snapTo(0f)
             burst.animateTo(1f, tween(1100, easing = FastOutSlowInEasing))
         }
@@ -271,33 +273,39 @@ private fun HomeHero(vm: HomeViewModel, celebrate: Int, onAllOn: () -> Unit, onA
                 }
             }
         }
-        Column(Modifier.fillMaxSize().padding(22.dp)) {
+        Column(Modifier.fillMaxSize().padding(24.dp)) {
             Text(sky.greeting, style = MaterialTheme.typography.labelLarge, color = sky.content.copy(alpha = 0.75f))
             Text(
                 headline, style = MaterialTheme.typography.headlineMedium, color = sky.content,
                 modifier = Modifier.padding(end = 120.dp, top = 2.dp),
             )
             if (total > 0) {
+                // Says how fresh the picture is: still asking, or who isn't answering.
                 Text(
-                    "$lit of $total on",
-                    style = MaterialTheme.typography.bodyMedium, color = sky.content.copy(alpha = 0.75f),
+                    when {
+                        vm.refreshing -> "Checking on your home…"
+                        silent == 1 -> "$lit of $total on · 1 not answering"
+                        silent > 1 -> "$lit of $total on · $silent not answering"
+                        else -> "$lit of $total on"
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = sky.content.copy(alpha = 0.8f),
                 )
             }
             Spacer(Modifier.weight(1f))
             if (total > 0) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onAllOn, Modifier.weight(1f).height(52.dp), enabled = !vm.busy,
                         colors = ButtonDefaults.buttonColors(containerColor = Glow.Lamp.fill, contentColor = Glow.Lamp.content),
                     ) {
-                        GlyphIcon(Glyph.SUN, Glow.Lamp.content, Modifier.size(18.dp))
+                        GlyphIcon(Glyph.SUN, Glow.Lamp.content, Modifier.size(IconSize.Small))
                         Text("  Light it up")
                     }
                     Button(
                         onAllOff, Modifier.weight(1f).height(52.dp), enabled = !vm.busy,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC1B1730), contentColor = Color.White),
                     ) {
-                        GlyphIcon(Glyph.MOON, Color.White, Modifier.size(18.dp))
+                        GlyphIcon(Glyph.MOON, Color.White, Modifier.size(IconSize.Small))
                         Text("  Lights out")
                     }
                 }
@@ -327,7 +335,7 @@ private fun EmptyHome(onOpenSetup: () -> Unit) {
                 Box(
                     Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
-                ) { GlyphIcon(it, MaterialTheme.colorScheme.primary, Modifier.size(30.dp)) }
+                ) { GlyphIcon(it, MaterialTheme.colorScheme.primary, Modifier.size(IconSize.Large)) }
             }
         }
         Text("Let's light things up", style = MaterialTheme.typography.titleLarge)
@@ -405,7 +413,7 @@ private fun DeviceTile(vm: HomeViewModel, d: Device, onEdit: () -> Unit) {
                 contentDescription = d.name
                 stateDescription = status
                 onClick("Switch ${if (on) "off" else "on"}") { vm.toggle(d, !on); true }
-                onLongClick("Rename") { currentOnEdit(); true }
+                onLongClick("Brightness and settings") { currentOnEdit(); true }
             }
             .pointerInput(d.id) {
                 detectTapGestures(
@@ -474,7 +482,7 @@ private fun DeviceTile(vm: HomeViewModel, d: Device, onEdit: () -> Unit) {
                     GlyphIcon(
                         glyph,
                         if (on) glow.content else MaterialTheme.colorScheme.onSurfaceVariant,
-                        Modifier.size(24.dp),
+                        Modifier.size(IconSize.Medium),
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -505,11 +513,113 @@ private fun DeviceTile(vm: HomeViewModel, d: Device, onEdit: () -> Unit) {
         ) {
             Text(
                 "${(level * 100).roundToInt()}%",
-                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Black),
+                style = MaterialTheme.typography.displaySmall,
                 color = glow.content,
                 modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.7f))
                     .padding(horizontal = 14.dp, vertical = 4.dp),
             )
+        }
+    }
+}
+
+/**
+ * Everything about one device, opened by holding its tile: switch, a full-size brightness
+ * slider (the button alternative to sliding on the tile), rename, and remove.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeviceSheet(vm: HomeViewModel, d: Device, onDismiss: () -> Unit, onRemove: () -> Unit) {
+    val view = LocalView.current
+    val state = vm.states[d.id]
+    val on = state?.on ?: false
+    val offline = state == null && vm.checked[d.id] == true
+    val dimmable = state?.brightness != null || (state == null && d.brand != Brand.TAPO)
+    val glyph = d.glyph()
+    val glow = if (glyph == Glyph.PLUG) Glow.Power else Glow.Lamp
+    var name by remember(d.id) { mutableStateOf(d.name) }
+    var level by remember(d.id) { mutableFloatStateOf((state?.brightness ?: 100).toFloat()) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val badge by animateColorAsState(if (on) glow.fill else MaterialTheme.colorScheme.surfaceContainerHighest, label = "badge")
+                Box(Modifier.size(56.dp).clip(CircleShape).background(badge), contentAlignment = Alignment.Center) {
+                    GlyphIcon(glyph, if (on) glow.content else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(IconSize.Large))
+                }
+                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                    Text(d.name, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        listOf(d.brand.label, d.model, if (offline) "not answering" else "").filter { it.isNotBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (offline) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // One big switch: the whole row is the touch target.
+            val rowBg by animateColorAsState(if (on) glow.base else MaterialTheme.colorScheme.surfaceContainerHigh, label = "switchRow")
+            Row(
+                Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(20.dp)).background(rowBg)
+                    .toggleable(on, role = Role.Switch) {
+                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        vm.toggle(d, it)
+                    }
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (on) "On" else "Off", style = MaterialTheme.typography.titleLarge,
+                    color = if (on) glow.content else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f),
+                )
+                Switch(checked = on, onCheckedChange = null)
+            }
+
+            if (dimmable) {
+                Column {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("Brightness", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text("${level.roundToInt()}%", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Slider(
+                        value = level,
+                        onValueChange = { level = it },
+                        onValueChangeFinished = { vm.setBrightness(d, level.roundToInt()) },
+                        valueRange = 1f..100f,
+                    )
+                    // Quick steps, for anyone who'd rather tap than drag.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(10, 40, 70, 100).forEach { pct ->
+                            FilterChip(
+                                selected = level.roundToInt() == pct,
+                                onClick = { level = pct.toFloat(); vm.setBrightness(d, pct) },
+                                label = { Text("$pct%") },
+                                modifier = Modifier.height(48.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                name, { name = it }, singleLine = true, label = { Text("Name") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = { vm.renameDevice(d, name.trim()); onDismiss() },
+                enabled = name.isNotBlank() && name.trim() != d.name,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) { Text("Save name") }
+            TextButton(onRemove, Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Remove from Home Control…", color = MaterialTheme.colorScheme.error)
+            }
         }
     }
 }

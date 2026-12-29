@@ -80,6 +80,13 @@ class PreviewScreenshots {
     }
 
     @Test @Config(qualifiers = "+night")
+    fun deviceSheet() {
+        show(19)
+        compose.onNode(hasContentDescription("Sofa lamp")).performTouchInput { longClick() }
+        shot("09-device-sheet")
+    }
+
+    @Test @Config(qualifiers = "+night")
     fun homeNight() { show(23, NIGHT); shot("03-home-night") }
 
     @Test

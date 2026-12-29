@@ -9,7 +9,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import app.homecontrol.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -86,7 +90,7 @@ data class GlowColors(val base: Color, val fill: Color, val halo: Color, val con
 object Glow {
     /** Lamps and light strips: warm amber. */
     val Lamp = GlowColors(
-        base = Color(0xFFB8690A),
+        base = Color(0xFFD08A2A), // still 5.8:1 against the dark text that sits on it
         fill = Color(0xFFFFC960),
         halo = Color(0xFFFFF4CC),
         content = Color(0xFF3A1F00),
@@ -101,19 +105,55 @@ object Glow {
     )
 }
 
+/** Plus Jakarta Sans (SIL Open Font License, see docs/PlusJakartaSans-OFL.txt): friendly, round and clear. */
+val Jakarta = FontFamily(
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
+    Font(R.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold),
+)
+
 private val base = Typography()
 
+private fun TextStyle.jakarta(weight: FontWeight, spacing: Float? = null) =
+    copy(fontFamily = Jakarta, fontWeight = weight, letterSpacing = spacing?.sp ?: letterSpacing)
+
 private val GlowType = Typography(
-    displaySmall = base.displaySmall.copy(fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
-    headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Black, letterSpacing = (-0.8).sp),
-    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp),
-    headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp),
-    titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold),
-    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.Bold),
-    titleSmall = base.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp),
-    labelLarge = base.labelLarge.copy(fontWeight = FontWeight.Bold),
-    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+    displayLarge = base.displayLarge.jakarta(FontWeight.ExtraBold, -1.5f),
+    displayMedium = base.displayMedium.jakarta(FontWeight.ExtraBold, -1.2f),
+    displaySmall = base.displaySmall.jakarta(FontWeight.ExtraBold, -1f),
+    headlineLarge = base.headlineLarge.jakarta(FontWeight.ExtraBold, -0.8f),
+    headlineMedium = base.headlineMedium.jakarta(FontWeight.ExtraBold, -0.6f),
+    headlineSmall = base.headlineSmall.jakarta(FontWeight.Bold, -0.3f),
+    titleLarge = base.titleLarge.jakarta(FontWeight.Bold, -0.2f),
+    titleMedium = base.titleMedium.jakarta(FontWeight.Bold),
+    titleSmall = base.titleSmall.jakarta(FontWeight.SemiBold),
+    bodyLarge = base.bodyLarge.jakarta(FontWeight.Normal),
+    bodyMedium = base.bodyMedium.jakarta(FontWeight.Normal),
+    bodySmall = base.bodySmall.jakarta(FontWeight.Medium),
+    labelLarge = base.labelLarge.jakarta(FontWeight.Bold),
+    labelMedium = base.labelMedium.jakarta(FontWeight.SemiBold),
+    labelSmall = base.labelSmall.jakarta(FontWeight.SemiBold),
 )
+
+/** Icon sizes, so every picture in the app sits on one of three steps. */
+object IconSize {
+    val Small = 18.dp
+    val Medium = 24.dp
+    val Large = 32.dp
+}
+
+/** True when the phone asks for less motion (Settings > Accessibility > Remove animations). */
+@androidx.compose.runtime.Composable
+fun reduceMotion(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+        ) == 0f
+    }
+}
 
 private val GlowShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),

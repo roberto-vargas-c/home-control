@@ -23,7 +23,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** Little hand-drawn pictures, so the app needs no icon library. */
-enum class Glyph { BULB, PLUG, STRIP, SUN, MOON }
+enum class Glyph { BULB, PLUG, STRIP, SUN, MOON, HOUSE, CLOCK, SLIDERS }
 
 /** Picks a picture from the brand and model: Tapo P* are plugs, L9* are strips, other L* bulbs. */
 fun Device.glyph(): Glyph = when (brand) {
@@ -87,6 +87,26 @@ fun DrawScope.drawGlyph(glyph: Glyph, tint: Color) {
                     tint, p(0.5f + 0.31f * c, 0.5f + 0.31f * sn), p(0.5f + 0.43f * c, 0.5f + 0.43f * sn),
                     strokeWidth = 0.08f * s, cap = StrokeCap.Round,
                 )
+            }
+        }
+        Glyph.HOUSE -> {
+            val body = Path().apply {
+                val pts = listOf(0.5f to 0.10f, 0.92f to 0.48f, 0.80f to 0.48f, 0.80f to 0.88f, 0.20f to 0.88f, 0.20f to 0.48f, 0.08f to 0.48f)
+                pts.forEachIndexed { i, (x, y) -> val o = p(x, y); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+                close()
+            }
+            val door = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(p(0.41f, 0.60f), p(0.59f, 0.90f)), CornerRadius(0.05f * s))) }
+            drawPath(Path().apply { op(body, door, PathOperation.Difference) }, tint)
+        }
+        Glyph.CLOCK -> {
+            drawCircle(tint, radius = 0.36f * s, center = p(0.5f, 0.5f), style = Stroke(width = 0.1f * s))
+            drawLine(tint, p(0.5f, 0.5f), p(0.5f, 0.30f), strokeWidth = 0.09f * s, cap = StrokeCap.Round)
+            drawLine(tint, p(0.5f, 0.5f), p(0.65f, 0.58f), strokeWidth = 0.09f * s, cap = StrokeCap.Round)
+        }
+        Glyph.SLIDERS -> {
+            listOf(0.26f to 0.34f, 0.5f to 0.66f, 0.74f to 0.44f).forEach { (y, knob) ->
+                drawLine(tint, p(0.12f, y), p(0.88f, y), strokeWidth = 0.08f * s, cap = StrokeCap.Round)
+                drawCircle(tint, radius = 0.11f * s, center = p(knob, y))
             }
         }
         Glyph.MOON -> {
