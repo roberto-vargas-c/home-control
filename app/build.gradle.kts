@@ -16,11 +16,27 @@ android {
         versionName = "0.3.0"
     }
 
+    // The permanent release key comes from the environment (GitHub secrets in CI), never from the repo.
+    // Every update must be signed with the same key, or Android refuses it as an update.
+    val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
+    val keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+    val hasReleaseKey = !keystorePath.isNullOrBlank() && !keyPassword.isNullOrBlank() && file(keystorePath).exists()
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(keystorePath!!)
+                storePassword = keyPassword
+                keyAlias = "homecontrol"
+                this.keyPassword = keyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the APK installs without extra setup.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the release key (a local build, or before the secrets exist) fall back to the debug key.
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
     compileOptions {
