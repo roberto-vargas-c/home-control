@@ -1,0 +1,6 @@
+<resources>
+    <!-- Twilight behind the app while it starts, so there is no flash. -->
+    <style name="Theme.HomeControl" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF12101C</item>
+    </style>
+</resources>

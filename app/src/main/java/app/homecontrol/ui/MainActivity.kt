@@ -5,14 +5,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,18 +63,34 @@ fun App(vm: HomeViewModel) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.Home, null) }, label = { Text("Devices") })
-                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.DateRange, null) }, label = { Text("Automations") })
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Settings, null) }, label = { Text("Setup") })
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                val colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                    indicatorColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                )
+                NavigationBarItem(tab == 0, { tab = 0 }, { GlyphIcon(Glyph.HOUSE, LocalContentColor.current, Modifier.size(IconSize.Medium)) }, label = { Text("Home") }, colors = colors)
+                NavigationBarItem(tab == 1, { tab = 1 }, { GlyphIcon(Glyph.CLOCK, LocalContentColor.current, Modifier.size(IconSize.Medium)) }, label = { Text("Automations") }, colors = colors)
+                NavigationBarItem(tab == 2, { tab = 2 }, { GlyphIcon(Glyph.SLIDERS, LocalContentColor.current, Modifier.size(IconSize.Medium)) }, label = { Text("Setup") }, colors = colors)
             }
         },
     ) { padding ->
         val m = Modifier.padding(padding)
-        when (tab) {
-            0 -> DevicesScreen(vm, m, onOpenSetup = { tab = 2 })
-            1 -> AutomationsScreen(vm, m)
-            else -> SetupScreen(vm, m)
+        // Tabs slide in from the side they sit on, so moving around feels physical.
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (slideInHorizontally(tween(280)) { it / 6 * dir } + fadeIn(tween(280)))
+                    .togetherWith(slideOutHorizontally(tween(200)) { -it / 6 * dir } + fadeOut(tween(200)))
+            },
+            label = "tabs",
+        ) { t ->
+            when (t) {
+                0 -> DevicesScreen(vm, m, onOpenSetup = { tab = 2 })
+                1 -> AutomationsScreen(vm, m)
+                else -> SetupScreen(vm, m)
+            }
         }
     }
 }

@@ -1,3 +1,6 @@
 <resources>
-    <style name="Theme.HomeControl" parent="android:Theme.Material.NoActionBar" />
+    <!-- Paper "daylight" behind the app while it starts, so there is no flash. -->
+    <style name="Theme.HomeControl" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFFFF9F2</item>
+    </style>
 </resources>

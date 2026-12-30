@@ -1,13 +1,19 @@
-<!-- A house with a warm lit window. 108dp canvas, art kept inside the 66dp safe zone. -->
+<!-- A house at twilight with a glowing window. 108dp canvas, art kept inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- glow behind the window -->
+    <path android:fillColor="#40FFD27A"
+        android:pathData="M68,58 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0" />
     <!-- roof + walls -->
-    <path android:fillColor="#FFFFFFFF"
+    <path android:fillColor="#FFEDE7F6"
         android:pathData="M54,30 L78,50 L78,76 L30,76 L30,50 Z" />
     <!-- door -->
-    <path android:fillColor="#FF8A5100"
+    <path android:fillColor="#FF302B63"
         android:pathData="M48,60 L60,60 L60,76 L48,76 Z" />
     <!-- lit window -->
-    <path android:fillColor="#FFFFC870"
+    <path android:fillColor="#FFFFB648"
         android:pathData="M64,54 L72,54 L72,62 L64,62 Z" />
+    <!-- a star -->
+    <path android:fillColor="#FFFFF4CC"
+        android:pathData="M38,34 L39.2,37.8 L43,39 L39.2,40.2 L38,44 L36.8,40.2 L33,39 L36.8,37.8 Z" />
 </vector>

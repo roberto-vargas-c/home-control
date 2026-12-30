@@ -1,0 +1,28 @@
+name: Render previews
+# Renders the screens with made-up devices and commits the pictures to docs/previews on the
+# branch it ran on. Runs when the screens change on a work branch, or by hand from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "app/src/main/java/app/homecontrol/ui/**"
+      - "app/src/test/java/app/homecontrol/ui/PreviewScreenshots.kt"
+      - ".github/workflows/previews.yml"
+permissions:
+  contents: write
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --tests '*PreviewScreenshots*'
+      - name: Commit pictures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/previews
+          git diff --cached --quiet || git commit -m "Update preview pictures" && git push
