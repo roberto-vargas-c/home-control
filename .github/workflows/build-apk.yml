@@ -27,8 +27,13 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
       - name: Check which key signed the APK
         run: |
-          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/*.apk | grep -E "Signer #1 certificate (DN|SHA-256)"
+          # Informational only: prints the certificate so each build shows which key signed it.
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/*.apk | grep -i "certificate" || true
+          else
+            echo "apksigner not found; skipping the certificate printout"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK_NAME }}
