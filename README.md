@@ -23,6 +23,13 @@ Pick one:
 
 To install a downloaded APK, open it on the phone and allow "Install unknown apps" when asked.
 
+### Signing
+Updates only install over each other when they're signed with the same key. The workflow signs with the
+permanent release key when the repo has two Actions secrets: `SIGNING_KEYSTORE_BASE64` (the keystore file,
+base64) and `SIGNING_KEY_PASSWORD`. Without them it falls back to a debug key and names the artifact
+"HomeControl-apk-debug-signed". The keystore is never committed: keep a backup of it, because a lost key
+means the next update has to be a fresh install.
+
 ## Connect your devices
 - **Hue:** Setup > Find bridge (searches your Wi-Fi first, then Hue's online lookup) > press the round button on the bridge > Pair. Lights import automatically.
 - **Tapo:** in the Tapo app turn on *Me > Third-Party Services > Third-Party Compatibility*.
